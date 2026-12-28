@@ -1,0 +1,122 @@
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>My Luxury Life</title>
+<style>
+*{box-sizing:border-box}body{margin:0;overflow:hidden;font-family:system-ui,"Noto Sans TC",sans-serif;color:#3d352d}#world{position:fixed;inset:0}
+.panel{background:#fbf7efdf;backdrop-filter:blur(12px);border:1px solid #fff9;border-radius:15px;box-shadow:0 5px 22px #33291d22}
+#hud{position:fixed;top:12px;left:12px;right:12px;display:flex;gap:7px;flex-wrap:wrap;pointer-events:none}.stat{padding:8px 11px;font-size:12px;font-weight:700}#tasks{margin-left:auto;padding:10px 12px;width:210px;font-size:12px;line-height:1.6}
+#bar{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);display:flex;gap:5px;flex-wrap:wrap;justify-content:center;width:96vw}button{border:0;border-radius:11px;background:#fffaf2;color:#40372e;padding:9px 11px;font-weight:700;font-size:12px;cursor:pointer;box-shadow:0 3px 10px #30261b22}button.primary{background:#967650;color:white}
+#hint{position:fixed;bottom:80px;left:50%;transform:translateX(-50%);padding:10px 15px;font-size:13px;display:none;white-space:nowrap}#dot{position:fixed;left:50%;top:50%;width:7px;height:7px;border:1.5px solid white;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none}
+#modal{position:fixed;inset:0;background:#17130fc2;display:none;place-items:center;padding:12px;z-index:5}#modal.open{display:grid}.window{width:min(570px,96vw);max-height:88vh;overflow:auto;padding:19px}.row{display:flex;justify-content:space-between;align-items:center;gap:8px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:12px 0}.card{padding:12px;border-radius:12px;background:#fffaf2;border:1px solid #e7dccd;font-size:12px}.card b{display:block;margin:4px 0}.emoji{font-size:24px}.muted{font-size:12px;color:#756b60;line-height:1.6}
+#start{position:fixed;inset:0;z-index:8;display:grid;place-items:center;padding:18px;background:linear-gradient(135deg,#ded2c2,#8f887c)}.intro{max-width:520px;padding:28px;text-align:center}.intro h1{font-size:clamp(32px,6vw,52px);margin:0}.intro p{line-height:1.8}
+#stick{display:none;position:fixed;bottom:110px;left:14px;width:112px;height:112px;border-radius:50%;background:#ffffff55;border:1px solid white;z-index:2}#knob{position:absolute;left:33px;top:33px;width:44px;height:44px;border-radius:50%;background:#fff9}#look{display:none;position:fixed;right:0;top:20%;height:55%;width:48%;z-index:1}#mob{display:none;position:fixed;right:12px;bottom:110px;z-index:3;flex-direction:column;gap:7px}
+@media(max-width:700px){#stick,#look{display:block}#mob{display:flex}#tasks{width:160px;font-size:10px}.stat{font-size:10px;padding:7px 9px}#bar{bottom:6px}#bar button{font-size:10px;padding:8px}}
+</style></head><body><div id="world"></div><div id="dot"></div>
+<div id="hud"><div class="panel stat">💰 $<b id="money">650</b></div><div class="panel stat">📅 Day <b id="day">1</b></div><div class="panel stat">🕒 <b id="time">08:00</b></div><div class="panel stat">🍽️ <b id="hunger">80</b></div><div class="panel stat">⚡ <b id="energy">90</b></div><div class="panel stat">😊 <b id="mood">80</b></div><div class="panel" id="tasks"><b>今日任務</b><div id="taskText"></div></div></div>
+<div id="hint" class="panel"></div><div id="bar"><button onclick="menu('背包')">🎒 背包</button><button onclick="menu('穿搭')">👗 穿搭</button><button onclick="menu('商店')">🛍️ 商店</button><button onclick="menu('裝潢')">🛋️ 裝潢</button><button onclick="menu('工作')">💼 工作</button><button onclick="menu('社交')">💬 社交</button><button onclick="menu('寵物')">🐾 寵物</button><button onclick="menu('任務')">📋 任務</button><button onclick="menu('設定')">⚙️ 設定</button><button onclick="save()">💾 存檔</button></div>
+<div id="stick"><div id="knob"></div></div><div id="look"></div><div id="mob"><button onclick="interact()">互動 E</button><button onclick="jump()">跳躍</button><button onclick="runToggle()">奔跑</button></div>
+<div id="modal"><div class="panel window"><div class="row"><h2 id="title">選單</h2><button onclick="closeMenu()">✕</button></div><div id="content"></div></div></div>
+<div id="start"><div class="panel intro"><h1>My Luxury Life</h1><p><b>我的豪華生活｜3D 第一人稱生活模擬</b><br>走進現代豪華公寓，照顧貓咪、搭配穿搭、料理、購物、打工賺錢，和鄰居交朋友。</p><button class="primary" style="padding:14px 28px;font-size:16px" onclick="begin()">開始生活</button><p class="muted">本版本使用 Three.js CDN，首次啟動需要網路。離線版仍需另外內嵌 Three.js 程式庫。</p><p class="muted">電腦：WASD 移動、滑鼠轉向、E 互動、Shift 奔跑、Space 跳躍。手機：左側搖桿移動、右側滑動轉向。</p></div></div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+const scene=new THREE.Scene();scene.background=new THREE.Color('#b9cbd0');scene.fog=new THREE.Fog('#b9cbd0',22,55);
+const camera=new THREE.PerspectiveCamera(66,innerWidth/innerHeight,.1,100);camera.position.set(0,1.65,5);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.shadowMap.enabled=true;renderer.outputColorSpace=THREE.SRGBColorSpace;document.querySelector('#world').appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xfff5e7,0x807365,1.8));const sun=new THREE.DirectionalLight(0xffe4c2,2.1);sun.position.set(-6,9,5);sun.castShadow=true;scene.add(sun);
+const M=c=>new THREE.MeshStandardMaterial({color:c,roughness:.8}),wall=M('#eee8df'),floor=M('#b69b7d'),wood=M('#886b4e'),cream=M('#f5f0e8'),beige=M('#cbbba8'),dark=M('#393b3c'),glass=new THREE.MeshPhysicalMaterial({color:'#9ec4d2',transparent:true,opacity:.35,roughness:.1}),green=M('#587c59'),gold=M('#b99a69');
+let solids=[];function box(x,y,z,w,h,d,m,solid=true){let o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;scene.add(o);if(solid)solids.push(new THREE.Box3().setFromObject(o));return o}
+function ball(parent,x,y,z,r,m,sx=1,sy=1,sz=1){let o=new THREE.Mesh(new THREE.SphereGeometry(r,14,10),m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.castShadow=true;parent.add(o);return o}
+function cyl(parent,x,y,z,r1,r2,h,m){let o=new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,h,12),m);o.position.set(x,y,z);o.castShadow=true;parent.add(o);return o}
+box(0,-.18,0,19,.36,17,floor);box(0,3.1,-8.45,19,6,.3,wall);box(-9.45,3,0,.3,6,17,wall);box(9.45,3,0,.3,6,17,wall);box(0,3,8.45,19,6,.3,wall);box(0,6.1,0,19,.2,17,cream,false);
+for(let x of [-5.8,0,5.8]){box(x,2.15,-8.25,4.1,2.5,.07,glass,false);box(x,3.45,-8.2,4.2,.1,.2,cream,false);box(x,.83,-8.2,4.2,.1,.2,cream,false)}
+for(let i=0;i<10;i++){let b=box(-16+i*3.4,2.5,-19-Math.random()*4,2.5,5+Math.random()*3,2,beige,false);b.material=M(['#9faeaf','#a9a39b','#87999e'][i%3])}
+// living room
+box(-3,.5,-1.1,3.5,.7,1.2,cream);box(-3,1,-1.65,3.5,.8,.25,beige);for(let x of [-4.3,-3,-1.7])box(x,.85,-1,1,.45,1,cream);box(-3,.25,1.1,2.8,.3,1.2,wood);box(-3,.43,1.1,2.8,.08,1.2,gold,false);box(3.2,.75,-2.5,2.5,1.4,.18,dark);
+// bedroom
+box(-6,.35,-5,3.2,.5,2.5,wood);box(-6,.65,-5,3.1,.2,2.4,cream);box(-6,.95,-6,3.1,.65,.22,beige);box(-7.2,1.15,2.7,2.1,2.3,.7,wood);box(-7.2,1.2,2.32,1.9,2,.05,gold,false);
+// kitchen and dining
+box(5,.55,3.1,4.4,.9,1.1,cream);box(5,1.03,3.1,4.5,.12,1.15,gold,false);box(2.1,.55,3.8,1.8,.9,1.4,beige);box(2.1,1.03,3.8,1.9,.12,1.5,cream,false);box(7,1.1,-5,1.5,2.2,1.3,cream);box(7,2.23,-5,1.5,.12,1.3,gold,false);
+box(5,.82,5.8,2.1,.15,1.2,wood);for(let x of [4.3,5.7])for(let z of [5.45,6.15])box(x,.4,z,.12,.8,.12,dark);
+// desk / screen
+box(3,.8,-.2,2.1,.15,1,wood);box(3,1.45,-.55,1.05,.75,.1,dark,false);box(3,1.45,-.48,.9,.58,.03,new THREE.MeshStandardMaterial({color:'#7ca6ae',emissive:'#1b3a43',emissiveIntensity:.45}),false);
+function plant(x,z){let g=new THREE.Group();g.position.set(x,0,z);cyl(g,0,.25,0,.27,.32,.5,wood);cyl(g,0,.85,0,.04,.05,1.1,wood);for(let i=0;i<6;i++){let a=i*Math.PI/3;ball(g,Math.cos(a)*.32,1.05+(i%2)*.1,Math.sin(a)*.32,.24,green,.6,1.3,.6)}scene.add(g)}plant(-8,6);plant(8,6);plant(0,-6.9);
+// pet cat model with tail
+const cat=new THREE.Group(),fur=M('#c9aa8b'),pink=M('#b97870'),eyes=M('#302b27');ball(cat,0,.36,0,.32,fur,1.3,.8,.9);ball(cat,0,.68,.22,.24,fur);for(let x of [-.15,.15]){let e=new THREE.Mesh(new THREE.ConeGeometry(.1,.23,4),fur);e.position.set(x,.9,.18);cat.add(e);ball(cat,x,.7,.43,.03,eyes)}ball(cat,0,.64,.44,.035,pink);let tail=new THREE.Mesh(new THREE.CylinderGeometry(.05,.07,.7,8),fur);tail.position.set(.32,.6,-.25);tail.rotation.z=-.8;cat.add(tail);cat.position.set(-1,0,3);scene.add(cat);
+// mirror mannequin that changes outfit
+const mannequin=new THREE.Group(),skin=M('#dfb99e'),hair=M('#49362e');cyl(mannequin,0,1,0,.25,.29,1.1,M('#a8a49b'));ball(mannequin,0,1.8,0,.25,skin);ball(mannequin,0,2,-.04,.27,hair,1,.65,1);for(let x of [-.12,.12])cyl(mannequin,x,.35,0,.08,.09,.7,dark);mannequin.position.set(-8,0,1.3);scene.add(mannequin);let mannequinBody=mannequin.children[0];
+// NPCs
+function npc(x,z,color){let g=new THREE.Group();cyl(g,0,.8,0,.24,.3,1,new THREE.MeshStandardMaterial({color}));ball(g,0,1.52,0,.23,skin);ball(g,0,1.72,-.03,.24,hair,1,.65,1);for(let x of [-.13,.13])cyl(g,x,.25,0,.07,.08,.5,dark);g.position.set(x?x:0,0,z);scene.add(g);return g}
+const anna=npc(1,5.5,'#77929a'),yile=npc(7,-1,'#b9857c');
+const target=[];function add(name,x,y,z,desc,fn){let o=new THREE.Object3D();o.position.set(x,y,z);scene.add(o);target.push({name,o,desc,fn})}
+add('沙發',-3,1,0,'坐下休息',rest);add('冰箱',7,1,-5,'拿取食材',fridge);add('料理台',5,1,3,'開始料理',cook);add('衣櫃',-7,1,2,'更換穿搭',()=>menu('穿搭'));add('貓咪',-1,1,3,'撫摸或餵食',pet);add('電腦',3,1,-.4,'接案工作',()=>menu('工作'));add('鄰居安娜',1,1,5.5,'聊天',()=>talk('安娜'));add('鄰居以樂',7,1,-1,'聊天',()=>talk('以樂'));add('大門',0,1,7.8,'城市活動',()=>menu('城市'));add('床',-6,1,-4.2,'睡覺',sleep);
+const spherem=new THREE.MeshBasicMaterial({color:'#e9c78a'});target.forEach(t=>{let s=new THREE.Mesh(new THREE.SphereGeometry(.09,8,8),spherem);s.position.copy(t.o.position).add(new THREE.Vector3(0,.65,0));scene.add(s)});
+let state={money:650,day:1,hour:8,minute:0,hunger:82,energy:90,mood:80,food:2,petFood:3,bond:20,outfit:'韓系簡約',items:['手機','鑰匙'],decor:[],friends:{安娜:0,以樂:0},done:{}};
+const tasks=[['整理床鋪','bed'],['餵貓咪','pet'],['準備一餐','meal'],['和鄰居聊天','talk'],['完成一份工作','work']];
+function ui(){for(let k of ['money','day','hunger','energy','mood'])document.getElementById(k).textContent=state[k];document.getElementById('time').textContent=String(state.hour).padStart(2,'0')+':'+String(state.minute).padStart(2,'0');document.getElementById('taskText').innerHTML=tasks.map(([n,id])=>(state.done[id]?'☑ ':'○ ')+n).join('<br>')}
+function toast(s){let h=document.querySelector('#hint');h.style.display='block';h.textContent=s;setTimeout(()=>{if(!near)h.style.display='none'},1600)}
+function advance(m){state.minute+=m;while(state.minute>=60){state.minute-=60;state.hour++}if(state.hour>=24){state.hour=0;state.day++;state.done={};state.energy=100}state.hunger=Math.max(0,state.hunger-Math.ceil(m/35));state.energy=Math.max(0,state.energy-Math.ceil(m/55));ui()}
+function done(id){if(!state.done[id]){state.done[id]=true;state.money+=35;toast('任務完成！獲得 $35');ui()}}
+function rest(){state.energy=Math.min(100,state.energy+30);state.mood=Math.min(100,state.mood+5);advance(30);done('bed');toast('休息後精神好多了！')}
+function sleep(){state.day++;state.hour=8;state.minute=0;state.energy=100;state.hunger=Math.max(40,state.hunger-8);state.done={};ui();toast('早安！新的一天開始。')}
+function fridge(){state.food++;state.items.push('新鮮食材');advance(3);toast('從冰箱拿到食材！')}
+function cook(){if(!state.food)return toast('沒有食材，先去商店補貨！');state.food--;state.items.push('自製義大利麵');state.hunger=Math.min(100,state.hunger+35);advance(15);done('meal');toast('料理完成，飽足度提升！')}
+function pet(){if(state.petFood&&confirm('餵貓咪嗎？按取消則摸摸牠。')){state.petFood--;state.bond+=10;done('pet');toast('貓咪吃得很開心！')}else{state.bond+=4;state.mood=Math.min(100,state.mood+5);toast('貓咪開心地呼嚕！')}advance(3)}
+function talk(n){state.friends[n]+=10;state.mood=Math.min(100,state.mood+8);advance(10);done('talk');show('與'+n+'聊天',`<p>${n}：今天的天氣真好！有空來我家坐坐。</p><p>你們聊得很開心，好感度增加了。</p><p>目前好感度：${state.friends[n]}</p><button onclick="closeMenu()">繼續生活</button>`)}
+function show(t,h){document.querySelector('#title').textContent=t;document.querySelector('#content').innerHTML=h;document.querySelector('#modal').classList.add('open')}
+window.closeMenu=()=>{
+ document.querySelector('#modal').classList.remove('open');
+ if(innerWidth>700)toast('點擊遊戲畫面即可恢復視角控制');
+};
+window.menu=n=>{let h='';
+if(n==='背包')h=`<p>物品：${state.items.join('、')||'空'}</p><p>食材 ${state.food} 份｜寵物飼料 ${state.petFood} 份</p>`;
+if(n==='穿搭')h=`<p class="muted">選擇穿搭，衣櫃展示人偶會同步更換服裝顏色。</p><div class="grid">${[['韓系簡約','#aaa9a2','🤍'],['甜美可愛','#d58c9b','🎀'],['街頭休閒','#566b83','🧢'],['高級時尚','#302e32','🖤'],['居家舒適','#9d9b83','🧸']].map(([a,c,e])=>`<button onclick="outfit('${a}','${c}')">${e} ${a}</button>`).join('')}</div>`;
+if(n==='商店')h=`<p>金錢：$${state.money}</p><div class="grid">${[['寵物飼料',35,'🐾'],['食材補給',55,'🥕'],['咖啡',30,'☕'],['花束',75,'💐'],['抱枕',120,'🛋️'],['落地燈',180,'💡'],['新衣服',160,'👗']].map(([a,p,e])=>`<div class="card"><span class="emoji">${e}</span><b>${a}</b>$${p}<button onclick="buy('${a}',${p})">購買</button></div>`).join('')}</div>`;
+if(n==='裝潢')h=`<p class="muted">購買家具後，點擊地板即可放置；按 R 旋轉，Esc 取消。</p><div class="grid">${[['單椅',150,'🪑'],['掛畫',100,'🖼️'],['植栽',65,'🪴'],['地毯',180,'🧶'],['落地燈',130,'💡']].map(([a,p,e])=>`<div class="card"><span class="emoji">${e}</span><b>${a}</b>$${p}<button onclick="furniture('${a}',${p})">購買放置</button></div>`).join('')}</div><p>已放置 ${state.decor.length} 件家具</p>`;
+if(n==='工作')h=`<p>選擇工作，完成 5 次工作任務即可領薪水。</p><div class="grid">${[['咖啡廳店員',130,'☕'],['便利商店店員',110,'🏪'],['花店助手',120,'💐'],['寵物照顧員',150,'🐕']].map(([a,p,e])=>`<div class="card"><span class="emoji">${e}</span><b>${a}</b>薪水 $${p}<button onclick="job('${a}',${p})">上班</button></div>`).join('')}</div>`;
+if(n==='社交')h=`<div class="grid">${[['安娜','喜歡植物與咖啡','🌷'],['以樂','喜歡音樂與旅行','🎧']].map(([a,d,e])=>`<div class="card"><span class="emoji">${e}</span><b>${a}</b>${d}<p>好感度：${state.friends[a]}</p><button onclick="talk('${a}')">聊天／拜訪</button></div>`).join('')}</div>`;
+if(n==='寵物')h=`<div class="card"><span class="emoji">🐈</span><b>貓咪：奶茶</b>親密度 ${state.bond}<p>飼料 ${state.petFood} 份</p><button onclick="pet()">餵食／摸摸</button></div><p class="muted">貓咪會在客廳附近走動，靠近牠即可互動。</p>`;
+if(n==='任務')h=tasks.map(([a,id])=>`<div class="row"><span>${state.done[id]?'☑':'○'} ${a}</span><b>${state.done[id]?'完成':'$35'}</b></div>`).join('');
+if(n==='城市')h=`<p>選擇外出活動：</p><div class="grid"><button onclick="menu('商店')">🛍️ 逛街購物</button><button onclick="menu('工作')">💼 找工作</button><button onclick="menu('社交')">🏘️ 拜訪鄰居</button></div><p class="muted">鄰居也會在公寓內出現，走近即可聊天。</p>`;
+show(n,h)};
+window.outfit=(n,c)=>{state.outfit=n;mannequinBody.material=M(c);state.mood=Math.min(100,state.mood+3);ui();menu('穿搭')};
+window.buy=(n,p)=>{if(state.money<p)return toast('金錢不足！');state.money-=p;if(n==='寵物飼料')state.petFood++;else if(n==='食材補給')state.food+=2;else state.items.push(n);ui();menu('商店')};
+let placing=null,rotation=0;window.furniture=(n,p)=>{if(state.money<p)return toast('金錢不足！');state.money-=p;placing=n;rotation=0;closeMenu();toast('點擊地板放置家具，R 旋轉，Esc 取消')};
+window.job=(n,p)=>{if(state.energy<15)return toast('精力不足，先休息！');window.jp=0;show('工作挑戰',`<p>完成五項工作任務即可領薪水。</p><p id="count">進度 0 / 5</p><button class="primary" onclick="jobTap('${n}',${p})">完成一項工作</button>`)};window.jobTap=(n,p)=>{window.jp++;document.querySelector('#count').textContent='進度 '+jp+' / 5';if(jp>=5){state.money+=p;state.energy=Math.max(0,state.energy-18);advance(120);done('work');show('工作完成',`<p>你完成了 ${n} 的班次，獲得 $${p}！</p><button onclick="closeMenu()">下班回家</button>`)}};
+window.applyCameraSettings=()=>{
+ const m=document.getElementById('mouseSense'),t=document.getElementById('touchSense');
+ if(m)cameraSensitivity=Number(m.value);
+ if(t)touchSensitivity=Number(t.value);
+ state.cameraSensitivity=cameraSensitivity;state.touchSensitivity=touchSensitivity;
+ toast('鏡頭設定已套用');save();
+};
+window.save=()=>{state.cameraSensitivity=cameraSensitivity;state.touchSensitivity=touchSensitivity;localStorage.setItem('mll-save-v2',JSON.stringify(state));toast('進度已儲存！')};
+window.begin=()=>{gameStarted=true;document.querySelector('#start').style.display='none';try{let s=JSON.parse(localStorage.getItem('mll-save-v2'));if(s){state={...state,...s};cameraSensitivity=Number(s.cameraSensitivity||cameraSensitivity);touchSensitivity=Number(s.touchSensitivity||touchSensitivity)}}catch(e){}ui();};
+let keys={},yaw=0,pitch=0,vy=0,ground=true,run=false,near=null,elapsed=0;
+let cameraSensitivity=.00135,touchSensitivity=.0028;
+window.interact=()=>{if(placing)return toast('請點擊地板放置家具');if(near)near.fn();else toast('附近沒有可互動物品')};window.jump=()=>{if(ground){vy=5;ground=false}};window.runToggle=()=>run=!run;
+document.addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyE')interact();if(e.code==='Space')jump();if(e.code==='KeyR'&&placing)rotation+=Math.PI/2;if(e.code==='Escape'){if(document.querySelector('#modal').classList.contains('open'))closeMenu();else if(placing){placing=null;toast('取消放置')}}});document.addEventListener('keyup',e=>keys[e.code]=false);
+document.addEventListener('mousemove',e=>{if(document.pointerLockElement===renderer.domElement&&!document.querySelector('#modal').classList.contains('open')){yaw-=e.movementX*cameraSensitivity;pitch=THREE.MathUtils.clamp(pitch-e.movementY*cameraSensitivity,-.82,.82)}});
+const floorObj=scene.children.find(o=>o.geometry?.type==='BoxGeometry'&&Math.abs(o.position.y+.18)<.01),ray=new THREE.Raycaster(),mouse=new THREE.Vector2();
+let gameStarted=false;
+const requestLookLock=()=>{
+ if(!gameStarted || placing || document.querySelector('#modal').classList.contains('open')) return;
+ if(innerWidth>700 && document.pointerLockElement!==renderer.domElement){
+  renderer.domElement.requestPointerLock?.();
+ }
+};
+renderer.domElement.addEventListener('click',requestLookLock);
+document.addEventListener('pointerlockchange',()=>{
+ const locked=document.pointerLockElement===renderer.domElement;
+ const hint=document.querySelector('#hint');
+ if(hint && !near && !placing) {
+  hint.style.display='block';
+  hint.textContent=locked?'按 E 互動｜按 Esc 顯示游標':'點擊遊戲畫面即可恢復視角控制';
+ }
+});
+renderer.domElement.addEventListener('click',e=>{if(!placing)return;mouse.x=e.clientX/innerWidth*2-1;mouse.y=-(e.clientY/innerHeight)*2+1;ray.setFromCamera(mouse,camera);let hit=ray.intersectObject(floorObj)[0];if(!hit)return;let x=THREE.MathUtils.clamp(hit.point.x,-8,8),z=THREE.MathUtils.clamp(hit.point.z,-7,7),o;if(placing==='植栽'){let g=new THREE.Group();g.position.set(x,0,z);cyl(g,0,.25,0,.25,.3,.5,wood);ball(g,0,.9,0,.35,green,.7,1.5,.7);scene.add(g)}else if(placing==='地毯'){o=new THREE.Mesh(new THREE.CircleGeometry(.9,28),beige);o.rotation.x=-Math.PI/2;o.position.set(x,.03,z);scene.add(o)}else if(placing==='掛畫'){o=box(x,1.8,z,.9,.7,.1,gold,false)}else if(placing==='落地燈'){o=cyl(scene,x,1,z,.08,.13,2,gold)}else{o=box(x,.45,z,.9,.9,.9,cream)}if(o)o.rotation.y=rotation;state.decor.push(placing);placing=null;toast('家具已放置！')});
+let joy={x:0,y:0},stick=document.querySelector('#stick'),knob=document.querySelector('#knob');stick.addEventListener('pointerdown',e=>{stick.setPointerCapture(e.pointerId);moveJoy(e)});stick.addEventListener('pointermove',e=>{if(e.buttons)moveJoy(e)});stick.addEventListener('pointerup',()=>{joy={x:0,y:0};knob.style.left='33px';knob.style.top='33px'});function moveJoy(e){let r=stick.getBoundingClientRect(),x=e.clientX-r.left-56,y=e.clientY-r.top-56,d=Math.hypot(x,y),m=Math.min(38,d);joy={x:d?x/d*m/38:0,y:d?y/d*m/38:0};knob.style.left=33+joy.x*34+'px';knob.style.top=33+joy.y*34+'px'}
+let last=null,look=document.querySelector('#look');look.addEventListener('pointerdown',e=>{last={x:e.clientX,y:e.clientY};look.setPointerCapture(e.pointerId)});look.addEventListener('pointermove',e=>{if(last&&e.buttons){yaw-=(e.clientX-last.x)*touchSensitivity;pitch=THREE.MathUtils.clamp(pitch-(e.clientY-last.y)*touchSensitivity,-.82,.82);last={x:e.clientX,y:e.clientY}}});look.addEventListener('pointerup',()=>last=null);
+const clock=new THREE.Clock();function animate(){requestAnimationFrame(animate);let dt=Math.min(clock.getDelta(),.04);elapsed+=dt;if(document.querySelector('#start').style.display==='none'&&!document.querySelector('#modal').classList.contains('open')){let f=(keys.KeyW?1:0)-(keys.KeyS?1:0)-joy.y,s=(keys.KeyD?1:0)-(keys.KeyA?1:0)+joy.x,v=new THREE.Vector3(s,0,-f);if(v.length()>1)v.normalize();v.applyAxisAngle(new THREE.Vector3(0,1,0),yaw);let sp=(run||keys.ShiftLeft?5:3)*dt,nx=camera.position.x+v.x*sp,nz=camera.position.z+v.z*sp,blocked=solids.some(b=>b.containsPoint(new THREE.Vector3(nx,.8,nz)));if(!blocked){camera.position.x=THREE.MathUtils.clamp(nx,-8.8,8.8);camera.position.z=THREE.MathUtils.clamp(nz,-7.8,7.8)}if(!ground){camera.position.y+=vy*dt;vy-=12*dt;if(camera.position.y<=1.65){camera.position.y=1.65;vy=0;ground=true}}camera.rotation.order='YXZ';camera.rotation.y=yaw;camera.rotation.x=pitch;
+cat.position.x=-1+Math.sin(elapsed*.5)*1.05;cat.position.z=3+Math.cos(elapsed*.4)*.7;tail.rotation.x=Math.sin(elapsed*4)*.3;anna.position.x=1+Math.sin(elapsed*.5)*.35;yile.position.z=-1+Math.cos(elapsed*.45)*.3;
+let best=null,dmin=3;for(let t of target){let d=camera.position.distanceTo(t.o.position);if(d<dmin){best=t;dmin=d}}near=best;let h=document.querySelector('#hint');if(placing){h.style.display='block';h.textContent='放置家具：點地板｜R 旋轉｜Esc 取消'}else if(near){h.style.display='block';h.textContent='按 E 互動｜'+near.name+'：'+near.desc}else h.style.display='none'}
+renderer.render(scene,camera)}animate();addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});ui();
+</script></body></html>
